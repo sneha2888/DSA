@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Search Tree Visualizer</title>
+<style>
+  :root{--bg:#f4f6fb;--card:#fff;--ink:#1c2333;--muted:#667089;--line:#d9deea;--primary:#3b5bdb;--visit:#f59f00;--found:#2f9e44;--del:#e03131}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:18px 20px 4px;text-align:center}
+  h1{margin:0;font-size:1.6rem}
+  header p{margin:6px 0;color:var(--muted)}
+  main{max-width:1200px;margin:0 auto;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  .group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  input[type=number],input[type=text]{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:.95rem}
+  input[type=number]{width:100px}
+  input[type=text]{width:210px}
+  button{padding:8px 13px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer;font-size:.9rem}
+  button:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+  button.main{background:var(--primary);border-color:var(--primary);color:#fff}
+  button.main:hover:not(:disabled){color:#fff;filter:brightness(1.1)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  #treeBox{overflow:auto;min-height:420px}
+  svg{display:block;margin:0 auto}
+  .edge{stroke:#adb5cc;stroke-width:2}
+  .node{transition:transform .45s ease;cursor:pointer}
+  .node circle{fill:#fff;stroke:var(--primary);stroke-width:2.5;transition:fill .2s,stroke .2s}
+  .node text{font-size:14px;font-weight:600;text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+  .node.visit circle{fill:#ffe8a3;stroke:var(--visit)}
+  .node.found circle{fill:#b2f2bb;stroke:var(--found)}
+  .node.del circle{fill:#ffc9c9;stroke:var(--del)}
+  #status{margin-top:10px;padding:10px 12px;border-radius:8px;background:#eef2ff;min-height:42px;font-weight:500}
+  #output{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;min-height:30px}
+  .chip{background:var(--primary);color:#fff;border-radius:6px;padding:4px 9px;font-size:.9rem}
+  aside{display:flex;flex-direction:column;gap:12px}
+  h2{font-size:1rem;margin:0 0 8px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:var(--bg);border-radius:8px;padding:8px;text-align:center;font-size:.8rem;color:var(--muted)}
+  .stat b{display:block;font-size:1.25rem;color:var(--ink)}
+  pre{margin:0;background:#1c2333;color:#e6e9f5;border-radius:8px;padding:10px;font-size:.78rem;overflow:auto;line-height:1.5}
+  #complexity{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+  #log{margin:0;padding-left:32px;max-height:180px;overflow:auto;font-size:.85rem}
+  @media(max-width:850px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Binary Search Tree Visualizer</h1>
+  <p>Left subtree &lt; node &lt; right subtree. Click any node to copy its value into the input box.</p>
+</header>
+
+<main>
+  <section class="card controls">
+    <div class="group">
+      <input type="number" id="value" placeholder="Value" min="-999" max="999" aria-label="Value">
+      <button class="main" data-op="insert">Insert</button>
+      <button data-op="search">Search</button>
+      <button data-op="delete">Delete</button>
+      <button data-op="successor">Successor</button>
+      <button data-op="predecessor">Predecessor</button>
+    </div>
+    <div class="group">
+      <button data-op="min">Find Min</button>
+      <button data-op="max">Find Max</button>
+    </div>
+    <div class="group">
+      <button data-op="inorder">Inorder</button>
+      <button data-op="preorder">Preorder</button>
+      <button data-op="postorder">Postorder</button>
+      <button data-op="levelorder">Level order</button>
+    </div>
+    <div class="group">
+      <input type="text" id="list" placeholder="e.g. 50, 30, 70, 20, 40" aria-label="List of values">
+      <button data-op="build">Build</button>
+      <button data-op="random">Random tree</button>
+      <button data-op="clear">Clear</button>
+    </div>
+    <label class="group">Speed
+      <input type="range" id="speed" min="1" max="10" value="5">
+    </label>
+  </section>
+
+  <section class="card">
+    <div id="treeBox"><svg id="svg" role="img" aria-label="Binary search tree diagram"></svg></div>
+    <div id="status" aria-live="polite"></div>
+    <div id="output"></div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Tree properties</h2>
+      <div class="stats">
+        <div class="stat"><b id="sCount">0</b>Nodes</div>
+        <div class="stat"><b id="sHeight">-1</b>Height (edges)</div>
+        <div class="stat"><b id="sLeaves">0</b>Leaves</div>
+        <div class="stat"><b id="sBalance">Yes</b>Height-balanced</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 id="algoTitle">Algorithm</h2>
+      <pre id="code">Choose an operation.</pre>
+      <p id="complexity"></p>
+    </div>
+    <div class="card">
+      <h2>History</h2>
+      <ol id="log" reversed></ol>
+    </div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+let root = null, nextId = 0, busy = false;
+const $ = id => document.getElementById(id);
+const svg = $("svg"), NS = "http://www.w3.org/2000/svg";
+const nodeEls = new Map();
+
+const INFO = {
+  insert: ["Insert", "insert(node, key):\n  if node is null: return Node(key)\n  if key < node.key:\n    node.left = insert(node.left, key)\n  else if key > node.key:\n    node.right = insert(node.right, key)\n  return node", "O(h) time"],
+  search: ["Search", "search(node, key):\n  if node is null: return NOT FOUND\n  if key == node.key: return node\n  if key < node.key:\n    return search(node.left, key)\n  return search(node.right, key)", "O(h) time"],
+  delete: ["Delete", "1. Search for the key.\n2. Leaf: remove it.\n3. One child: replace the node\n   with its child.\n4. Two children: copy the inorder\n   successor (min of right subtree),\n   then delete the successor.", "O(h) time"],
+  min: ["Find Min", "while node.left != null:\n    node = node.left\nreturn node", "O(h) time"],
+  max: ["Find Max", "while node.right != null:\n    node = node.right\nreturn node", "O(h) time"],
+  successor: ["Inorder Successor", "Smallest key greater than x:\n  if key > x: record it, go left\n  else: go right\nreturn last recorded", "O(h) time"],
+  predecessor: ["Inorder Predecessor", "Largest key smaller than x:\n  if key < x: record it, go right\n  else: go left\nreturn last recorded", "O(h) time"],
+  inorder: ["Inorder Traversal", "inorder(node):\n  inorder(node.left)\n  visit(node)\n  inorder(node.right)\n// gives keys in sorted order", "O(n) time"],
+  preorder: ["Preorder Traversal", "preorder(node):\n  visit(node)\n  preorder(node.left)\n  preorder(node.right)", "O(n) time"],
+  postorder: ["Postorder Traversal", "postorder(node):\n  postorder(node.left)\n  postorder(node.right)\n  visit(node)", "O(n) time"],
+  levelorder: ["Level-order Traversal", "queue = [root]\nwhile queue not empty:\n  node = dequeue()\n  visit(node)\n  enqueue node's children", "O(n) time"]
+};
+
+/* ---------- Helpers ---------- */
+const makeNode = key => ({ id: nextId++, key, left: null, right: null });
+const sleep = () => new Promise(r => setTimeout(r, 1100 - $("speed").value * 100));
+const say = msg => { $("status").textContent = msg; };
+const log = msg => { const li = document.createElement("li"); li.textContent = msg; $("log").prepend(li); };
+const done = msg => { say(msg); log(msg); };
+const height = n => n ? 1 + Math.max(height(n.left), height(n.right)) : -1;
+const count = n => n ? 1 + count(n.left) + count(n.right) : 0;
+const leaves = n => !n ? 0 : (!n.left && !n.right ? 1 : leaves(n.left) + leaves(n.right));
+const balanced = n => !n || (Math.abs(height(n.left) - height(n.right)) <= 1 && balanced(n.left) && balanced(n.right));
+
+function mark(node, cls) {
+  const el = nodeEls.get(node.id);
+  el.classList.remove("visit", "found", "del");
+  el.classList.add(cls);
+  el.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+function clearMarks() {
+  nodeEls.forEach(el => el.classList.remove("visit", "found", "del"));
+  $("output").textContent = "";
+}
+
+/* ---------- Drawing ---------- */
+function render() {
+  const pos = [], edges = [];
+  let column = 0;
+  (function walk(n, depth) {
+    if (!n) return null;
+    const p = { n };
+    const l = walk(n.left, depth + 1);
+    p.x = 30 + column++ * 46;          // inorder position, so nodes never overlap
+    p.y = 30 + depth * 70;
+    const r = walk(n.right, depth + 1);
+    if (l) edges.push([p, l]);
+    if (r) edges.push([p, r]);
+    pos.push(p);
+    return p;
+  })(root, 0);
+
+  const w = Math.max(column * 46 + 14, 100), h = Math.max((height(root) + 1) * 70, 100);
+  svg.setAttribute("width", w);
+  svg.setAttribute("height", h);
+
+  svg.querySelectorAll(".edge").forEach(e => e.remove());
+  edges.forEach(([a, b]) => {
+    const line = document.createElementNS(NS, "line");
+    line.setAttribute("class", "edge");
+    line.setAttribute("x1", a.x); line.setAttribute("y1", a.y);
+    line.setAttribute("x2", b.x); line.setAttribute("y2", b.y);
+    svg.prepend(line);
+  });
+
+  const alive = new Set();
+  pos.forEach(({ n, x, y }) => {
+    alive.add(n.id);
+    let g = nodeEls.get(n.id);
+    if (!g) {
+      g = document.createElementNS(NS, "g");
+      g.setAttribute("class", "node");
+      const c = document.createElementNS(NS, "circle");
+      c.setAttribute("r", 20);
+      g.append(c, document.createElementNS(NS, "text"));
+      g.addEventListener("click", () => { $("value").value = n.key; });
+      g.style.transform = `translate(${x}px,${y}px)`;
+      svg.append(g);
+      nodeEls.set(n.id, g);
+    }
+    g.querySelector("text").textContent = n.key;
+    g.style.transform = `translate(${x}px,${y}px)`;
+  });
+  nodeEls.forEach((g, id) => { if (!alive.has(id)) { g.remove(); nodeEls.delete(id); } });
+
+  $("sCount").textContent = count(root);
+  $("sHeight").textContent = height(root);
+  $("sLeaves").textContent = leaves(root);
+  $("sBalance").textContent = balanced(root) ? "Yes" : "No";
+}
+
+/* ---------- Operations ---------- */
+function insertSilent(key) {
+  if (!root) { root = makeNode(key); return; }
+  let cur = root;
+  while (key !== cur.key) {
+    const side = key < cur.key ? "left" : "right";
+    if (!cur[side]) { cur[side] = makeNode(key); return; }
+    cur = cur[side];
+  }
+}
+
+/* Walk down to key with animation; returns { node, parent } */
+async function find(key) {
+  let cur = root, parent = null;
+  while (cur) {
+    mark(cur, "visit");
+    if (key === cur.key) break;
+    say(`${key} ${key < cur.key ? "<" : ">"} ${cur.key}: go ${key < cur.key ? "left" : "right"}`);
+    await sleep();
+    parent = cur;
+    cur = key < cur.key ? cur.left : cur.right;
+  }
+  return { node: cur, parent };
+}
+
+async function insert(key) {
+  const { node, parent } = await find(key);
+  if (node) { mark(node, "found"); return done(`${key} already exists (duplicates are not allowed).`); }
+  const fresh = makeNode(key);
+  if (!parent) root = fresh;
+  else parent[key < parent.key ? "left" : "right"] = fresh;
+  render();
+  mark(fresh, "found");
+  done(parent ? `Inserted ${key} as the ${key < parent.key ? "left" : "right"} child of ${parent.key}.` : `Inserted ${key} as the root.`);
+}
+
+async function search(key) {
+  const { node } = await find(key);
+  if (node) { mark(node, "found"); done(`Found ${key}.`); }
+  else done(`${key} is not in the tree.`);
+}
+
+async function remove(key) {
+  let { node, parent } = await find(key);
+  if (!node) return done(`${key} is not in the tree, so nothing was deleted.`);
+  mark(node, "del");
+  await sleep();
+
+  let kind = !node.left && !node.right ? "a leaf" : "a node with one child";
+  if (node.left && node.right) {
+    say(`${key} has two children: find its inorder successor (min of right subtree).`);
+    await sleep();
+    let sp = node, s = node.right;
+    mark(s, "visit");
+    while (s.left) { await sleep(); sp = s; s = s.left; mark(s, "visit"); }
+    mark(s, "found");
+    say(`Successor is ${s.key}: copy it into the node, then remove the old successor.`);
+    await sleep();
+    node.key = s.key;
+    render();
+    await sleep();
+    node = s; parent = sp;
+    mark(node, "del");
+    await sleep();
+    kind = "a node with two children";
+  }
+
+  const child = node.left || node.right;   // at most one child here
+  if (!parent) root = child;
+  else if (parent.left === node) parent.left = child;
+  else parent.right = child;
+  render();
+  done(`Deleted ${key} (${kind}).`);
+}
+
+async function extreme(side, label) {
+  let cur = root;
+  mark(cur, "visit");
+  while (cur[side]) { say(`Go ${side} from ${cur.key}`); await sleep(); cur = cur[side]; mark(cur, "visit"); }
+  mark(cur, "found");
+  done(`${label} value is ${cur.key}.`);
+}
+
+async function neighbour(key, isSucc) {
+  let cur = root, best = null;
+  while (cur) {
+    mark(cur, "visit");
+    const candidate = isSucc ? cur.key > key : cur.key < key;
+    if (candidate) best = cur;
+    say(candidate ? `${cur.key} is a candidate; look for a closer one.` : `${cur.key} is not a candidate; move on.`);
+    await sleep();
+    cur = candidate === isSucc ? cur.left : cur.right;
+  }
+  const name = isSucc ? "successor" : "predecessor";
+  if (best) { mark(best, "found"); done(`Inorder ${name} of ${key} is ${best.key}.`); }
+  else done(`${key} has no inorder ${name}.`);
+}
+
+async function traverse(type) {
+  const order = [];
+  if (type === "levelorder") {
+    const q = [root];
+    while (q.length) { const n = q.shift(); order.push(n); if (n.left) q.push(n.left); if (n.right) q.push(n.right); }
+  } else {
+    (function walk(n) {
+      if (!n) return;
+      if (type === "preorder") order.push(n);
+      walk(n.left);
+      if (type === "inorder") order.push(n);
+      walk(n.right);
+      if (type === "postorder") order.push(n);
+    })(root);
+  }
+  for (const n of order) {
+    mark(n, "found");
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = n.key;
+    $("output").append(chip);
+    say(`Visit ${n.key}`);
+    await sleep();
+  }
+  done(`${INFO[type][0]}: ${order.map(n => n.key).join(", ")}`);
+}
+
+/* ---------- Input handling ---------- */
+const valid = v => Number.isInteger(v) && v >= -999 && v <= 999;
+
+function readValue() {
+  const raw = $("value").value.trim(), v = Number(raw);
+  if (raw === "" || !valid(v)) { say("Enter a whole number from -999 to 999."); $("value").focus(); return null; }
+  return v;
+}
+
+function reset(keys) {
+  root = null;
+  keys.forEach(insertSilent);
+  render();
+}
+
+async function run(op) {
+  if (busy) return;
+  clearMarks();
+
+  if (op === "clear") { reset([]); return done("Tree cleared."); }
+  if (op === "random") {
+    const set = new Set();
+    while (set.size < 10) set.add(1 + Math.floor(Math.random() * 99));
+    reset([...set]);
+    return done(`Built a random tree by inserting: ${[...set].join(", ")}`);
+  }
+  if (op === "build") {
+    const parts = $("list").value.split(/[\s,]+/).filter(Boolean).map(Number);
+    if (!parts.length || parts.length > 60 || !parts.every(valid)) return say("Enter 1 to 60 whole numbers (-999 to 999), separated by commas.");
+    reset(parts);
+    return done(`Built a tree by inserting: ${parts.join(", ")}`);
+  }
+
+  const needsValue = ["insert", "search", "delete", "successor", "predecessor"].includes(op);
+  const v = needsValue ? readValue() : null;
+  if (needsValue && v === null) return;
+  if (!root && op !== "insert") return say("The tree is empty. Insert a value first.");
+  if (op === "insert" && count(root) >= 60 ) return say("Limit of 60 nodes reached. Delete some nodes first.");
+
+  const [title, code, cost] = INFO[op];
+  $("algoTitle").textContent = title;
+  $("code").textContent = code;
+  $("complexity").textContent = `${cost}. h = tree height: about log n when balanced, n - 1 when skewed.`;
+
+  setBusy(true);
+  try {
+    if (op === "insert") await insert(v);
+    else if (op === "search") await search(v);
+    else if (op === "delete") await remove(v);
+    else if (op === "min") await extreme("left", "Minimum");
+    else if (op === "max") await extreme("right", "Maximum");
+    else if (op === "successor") await neighbour(v, true);
+    else if (op === "predecessor") await neighbour(v, false);
+    else await traverse(op);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function setBusy(state) {
+  busy = state;
+  document.querySelectorAll("button[data-op]").forEach(b => b.disabled = state);
+}
+
+document.querySelectorAll("button[data-op]").forEach(b => b.addEventListener("click", () => run(b.dataset.op)));
+$("value").addEventListener("keydown", e => { if (e.key === "Enter") run("insert"); });
+$("list").addEventListener("keydown", e => { if (e.key === "Enter") run("build"); });
+
+reset([50, 30, 70, 20, 40, 60, 80]);
+say("Sample tree loaded. Choose an operation.");
+</script>
+</body>
+</html>
