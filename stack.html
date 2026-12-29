@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stack Operations Visualizer</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --ink: #1c2333;
+      --muted: #667089;
+      --primary: #3b5bdb;
+      --border: #d9deea;
+      --success: #2f9e44;
+      --danger: #e03131;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    header {
+      padding: 24px 20px 10px;
+      text-align: center;
+    }
+
+    h1 { margin: 0; }
+    header p { color: var(--muted); }
+
+    main {
+      width: min(900px, calc(100% - 32px));
+      margin: 16px auto 40px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .controls {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input {
+      min-width: 0;
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: 1px solid var(--primary);
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      border-color: var(--border);
+      background: #fff;
+      color: var(--ink);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    #stack {
+      min-height: 330px;
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: flex-start;
+      gap: 8px;
+      padding: 16px;
+      border: 3px solid var(--ink);
+      border-top: 0;
+      border-radius: 0 0 10px 10px;
+      background: #fafbff;
+      overflow: hidden;
+    }
+
+    .stack-item {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid var(--primary);
+      border-radius: 8px;
+      background: #eef2ff;
+      text-align: center;
+      font-weight: 700;
+      animation: enter 180ms ease-out;
+    }
+
+    .stack-item.top {
+      border-color: var(--success);
+      background: #ebfbee;
+    }
+
+    .empty {
+      margin: auto;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    #message {
+      min-height: 44px;
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #eef2ff;
+      font-weight: 600;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .back {
+      display: inline-block;
+      margin-top: 12px;
+      color: var(--primary);
+    }
+
+    @keyframes enter {
+      from { transform: translateY(-12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @media (max-width: 680px) {
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Stack Operations Visualizer</h1>
+    <p>Demonstrates LIFO (Last In, First Out) behavior.</p>
+  </header>
+
+  <main>
+    <section class="card controls">
+      <div class="row">
+        <input id="value" type="text" maxlength="20" placeholder="Enter a value" aria-label="Stack value">
+        <button id="push">Push</button>
+      </div>
+      <div class="row">
+        <button id="pop" class="secondary">Pop</button>
+        <button id="peek" class="secondary">Peek</button>
+        <button id="clear" class="secondary">Clear</button>
+      </div>
+      <p id="message" aria-live="polite">Stack is empty. Push a value to begin.</p>
+      <div class="stats">
+        <span id="size">Size: 0</span>
+        <span>Top: <strong id="top">-</strong></span>
+      </div>
+      <a class="back" href="index.html">Back to Data Structures and Algorithms</a>
+    </section>
+
+    <section class="card">
+      <h2>Stack</h2>
+      <div id="stack" aria-label="Stack contents">
+        <p class="empty">Empty stack</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const stack = [];
+    const maxSize = 8;
+    const valueInput = document.getElementById("value");
+    const stackElement = document.getElementById("stack");
+    const message = document.getElementById("message");
+    const sizeElement = document.getElementById("size");
+    const topElement = document.getElementById("top");
+    const pushButton = document.getElementById("push");
+    const popButton = document.getElementById("pop");
+    const peekButton = document.getElementById("peek");
+
+    function render() {
+      stackElement.replaceChildren();
+
+      if (stack.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Empty stack";
+        stackElement.append(empty);
+      } else {
+        stack.forEach((value, index) => {
+          const item = document.createElement("div");
+          item.className = "stack-item";
+          if (index === stack.length - 1) item.classList.add("top");
+          item.textContent = value;
+          item.title = index === stack.length - 1 ? "Top of stack" : "";
+          stackElement.append(item);
+        });
+      }
+
+      sizeElement.textContent = `Size: ${stack.length}`;
+      topElement.textContent = stack.length ? stack[stack.length - 1] : "-";
+      pushButton.disabled = stack.length >= maxSize;
+      popButton.disabled = stack.length === 0;
+      peekButton.disabled = stack.length === 0;
+    }
+
+    function setMessage(text) {
+      message.textContent = text;
+    }
+
+    pushButton.addEventListener("click", () => {
+      const value = valueInput.value.trim();
+      if (!value) {
+        setMessage("Enter a value before pushing.");
+        valueInput.focus();
+        return;
+      }
+      if (stack.length >= maxSize) {
+        setMessage(`Stack overflow: maximum size is ${maxSize}.`);
+        return;
+      }
+
+      stack.push(value);
+      valueInput.value = "";
+      setMessage(`Pushed "${value}".`);
+      render();
+      valueInput.focus();
+    });
+
+    popButton.addEventListener("click", () => {
+      if (stack.length === 0) {
+        setMessage("Stack underflow: cannot pop from an empty stack.");
+        return;
+      }
+
+      const value = stack.pop();
+      setMessage(`Popped "${value}".`);
+      render();
+    });
+
+    peekButton.addEventListener("click", () => {
+      if (stack.length === 0) {
+        setMessage("Cannot peek at an empty stack.");
+        return;
+      }
+      setMessage(`Top value is "${stack[stack.length - 1]}".`);
+    });
+
+    document.getElementById("clear").addEventListener("click", () => {
+      stack.length = 0;
+      setMessage("Stack cleared.");
+      render();
+    });
+
+    valueInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") pushButton.click();
+    });
+
+    render();
+  </script>
+</body>
+</html>
