@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Queue Operations Visualizer</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --ink: #1c2333;
+      --muted: #667089;
+      --primary: #3b5bdb;
+      --border: #d9deea;
+      --success: #2f9e44;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    header {
+      padding: 24px 20px 10px;
+      text-align: center;
+    }
+
+    h1 { margin: 0; }
+    header p { color: var(--muted); }
+
+    main {
+      width: min(950px, calc(100% - 32px));
+      margin: 16px auto 40px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .controls {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input {
+      min-width: 0;
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: 1px solid var(--primary);
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      border-color: var(--border);
+      background: #fff;
+      color: var(--ink);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    #queue {
+      min-height: 190px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 30px 18px;
+      border: 3px solid var(--ink);
+      border-left: 0;
+      border-right: 0;
+      overflow-x: auto;
+      background: #fafbff;
+    }
+
+    .queue-item {
+      flex: 0 0 82px;
+      padding: 18px 8px;
+      border: 2px solid var(--primary);
+      border-radius: 8px;
+      background: #eef2ff;
+      text-align: center;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+      animation: enter 180ms ease-out;
+    }
+
+    .queue-item.front {
+      border-color: var(--success);
+      background: #ebfbee;
+    }
+
+    .empty {
+      width: 100%;
+      margin: 0;
+      color: var(--muted);
+      text-align: center;
+      font-style: italic;
+    }
+
+    .labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    #message {
+      min-height: 44px;
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #eef2ff;
+      font-weight: 600;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .back {
+      display: inline-block;
+      margin-top: 12px;
+      color: var(--primary);
+    }
+
+    @keyframes enter {
+      from { transform: translateX(12px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    @media (max-width: 680px) {
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Queue Operations Visualizer</h1>
+    <p>Demonstrates FIFO (First In, First Out) behavior.</p>
+  </header>
+
+  <main>
+    <section class="card controls">
+      <div class="row">
+        <input id="value" type="text" maxlength="20" placeholder="Enter a value" aria-label="Queue value">
+        <button id="enqueue">Enqueue</button>
+      </div>
+      <div class="row">
+        <button id="dequeue" class="secondary">Dequeue</button>
+        <button id="front" class="secondary">Front</button>
+        <button id="clear" class="secondary">Clear</button>
+      </div>
+      <p id="message" aria-live="polite">Queue is empty. Enqueue a value to begin.</p>
+      <div class="stats">
+        <span id="size">Size: 0</span>
+        <span>Front: <strong id="frontValue">-</strong></span>
+      </div>
+      <a class="back" href="index.html">Back to Data Structures and Algorithms</a>
+    </section>
+
+    <section class="card">
+      <h2>Queue</h2>
+      <div id="queue" aria-label="Queue contents">
+        <p class="empty">Empty queue</p>
+      </div>
+      <div class="labels">
+        <span>Front / Dequeue</span>
+        <span>Rear / Enqueue</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const queue = [];
+    const maxSize = 8;
+    const valueInput = document.getElementById("value");
+    const queueElement = document.getElementById("queue");
+    const message = document.getElementById("message");
+    const sizeElement = document.getElementById("size");
+    const frontValueElement = document.getElementById("frontValue");
+    const enqueueButton = document.getElementById("enqueue");
+    const dequeueButton = document.getElementById("dequeue");
+    const frontButton = document.getElementById("front");
+
+    function render() {
+      queueElement.replaceChildren();
+
+      if (queue.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Empty queue";
+        queueElement.append(empty);
+      } else {
+        queue.forEach((value, index) => {
+          const item = document.createElement("div");
+          item.className = "queue-item";
+          if (index === 0) item.classList.add("front");
+          item.textContent = value;
+          item.title = index === 0 ? "Front of queue" : "";
+          queueElement.append(item);
+        });
+      }
+
+      sizeElement.textContent = `Size: ${queue.length}`;
+      frontValueElement.textContent = queue.length ? queue[0] : "-";
+      enqueueButton.disabled = queue.length >= maxSize;
+      dequeueButton.disabled = queue.length === 0;
+      frontButton.disabled = queue.length === 0;
+    }
+
+    function setMessage(text) {
+      message.textContent = text;
+    }
+
+    enqueueButton.addEventListener("click", () => {
+      const value = valueInput.value.trim();
+      if (!value) {
+        setMessage("Enter a value before enqueuing.");
+        valueInput.focus();
+        return;
+      }
+      if (queue.length >= maxSize) {
+        setMessage(`Queue overflow: maximum size is ${maxSize}.`);
+        return;
+      }
+
+      queue.push(value);
+      valueInput.value = "";
+      setMessage(`Enqueued "${value}".`);
+      render();
+      valueInput.focus();
+    });
+
+    dequeueButton.addEventListener("click", () => {
+      if (queue.length === 0) {
+        setMessage("Queue underflow: cannot dequeue from an empty queue.");
+        return;
+      }
+
+      const value = queue.shift();
+      setMessage(`Dequeued "${value}".`);
+      render();
+    });
+
+    frontButton.addEventListener("click", () => {
+      if (queue.length === 0) {
+        setMessage("Cannot view the front of an empty queue.");
+        return;
+      }
+      setMessage(`Front value is "${queue[0]}".`);
+    });
+
+    document.getElementById("clear").addEventListener("click", () => {
+      queue.length = 0;
+      setMessage("Queue cleared.");
+      render();
+    });
+
+    valueInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") enqueueButton.click();
+    });
+
+    render();
+  </script>
+</body>
+</html>
